@@ -169,6 +169,8 @@ if os.environ.get('HTTPS', '').lower() in ('1', 'true', 'yes'):
         'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
         'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
     }
+    # Browsers and crawlers also ask for /favicon.ico at the site root, which nginx used to answer.
+    WHITENOISE_ROOT = os.path.join(BASE_DIR, 'static', 'img')
     # Django's default only emails errors to ADMINS when DEBUG is off; send them to the container log.
     LOGGING = {
         'version': 1,
