@@ -1,0 +1,34 @@
+# What Flux keeps in sync with this repo: the cluster add-ons first, then the blog.
+# `flux bootstrap --path=k8s/flux` generates flux-system/ next to this file and applies both.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infrastructure
+  namespace: flux-system
+spec:
+  interval: 10m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./k8s/infrastructure
+  prune: true
+  wait: true    # blog below starts only once the add-ons are healthy
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: blog
+  namespace: flux-system
+spec:
+  dependsOn:
+  - name: infrastructure
+  interval: 10m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./k8s/blog
+  prune: true
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age

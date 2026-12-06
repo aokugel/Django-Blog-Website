@@ -45,6 +45,16 @@ Always build with `--minify` so the output matches CI. When upgrading Tailwind, 
 ### Deployment
 Production deploys with `git pull` on the EC2 box: [deploy.sh](deploy.sh) pulls, runs `uv sync --frozen --no-dev`, migrates, collects static files, and restarts gunicorn. Run it from the repo as the gunicorn service user. The `Dockerfile` is production-ready but not yet used in production.
 
+#### Kubernetes (in progress)
+The `k8s-migration` branch moves production to a single-node k3s cluster, replacing the EC2 box and RDS:
+
+- [k8s/blog/](k8s/blog/) is the site: the app, its Postgres (CloudNativePG, backed up to S3) and TLS.
+- [k8s/infrastructure/](k8s/infrastructure/) is the cluster add-ons, and [k8s/flux/](k8s/flux/) tells Flux to keep both in sync with this repo.
+- Deploying is a push: CI tests, builds the image, pushes it to GHCR and commits the new tag to [k8s/blog/kustomization.yaml](k8s/blog/kustomization.yaml), which Flux rolls out.
+- Secrets are in `k8s/blog/secrets.sops.yaml`, encrypted with the age key named in [.sops.yaml](.sops.yaml).
+
+The VM, DNS and backup bucket are Terraform in [infra/](infra/), whose [README](infra/README.md) is the runbook for setup, cutover and rebuilds.
+
 ### Configuration
 All settings come from environment variables, read from a `.env` file at the repo root if present. Copy [.env.example](.env.example) to `.env` and fill it in.
 

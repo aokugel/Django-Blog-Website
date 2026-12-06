@@ -1,0 +1,58 @@
+# Postgres 16, run by CloudNativePG. The operator generates the blog-db-app secret that app.yaml reads.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: blog-db
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled    # renaming or removing this manifest must never delete the data
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:16-minimal-trixie    # same major version as the RDS it replaces
+  enablePDB: false    # with one instance, a disruption budget would block node drains forever
+  storage:
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  plugins:
+  - name: barman-cloud.cloudnative-pg.io
+    isWALArchiver: true
+    parameters:
+      barmanObjectName: backups
+---
+# Where WAL and base backups go. The bucket is created by infra/backups.tf.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: backups
+spec:
+  retentionPolicy: 14d
+  configuration:
+    destinationPath: s3://overprovisioned-backups/
+    s3Credentials:
+      accessKeyId:
+        name: blog
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: blog
+        key: ACCESS_SECRET_KEY
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: blog-db-daily
+spec:
+  schedule: "0 0 8 * * *"    # six fields, seconds first: 08:00 UTC every day
+  immediate: true            # and once right away, so a new cluster is restorable from the start
+  cluster:
+    name: blog-db
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io

@@ -119,9 +119,11 @@ data/
 staticfiles/
 *.dump
 
-# Terraform state (never commit; use a remote backend)
+# Terraform state and local variables (never commit; state lives in S3), and the SOPS private key
 *.tfstate*
 .terraform/
+*.tfvars
+*.agekey
 
 # Tailwind standalone CLI binaries (download per README; the built static/css/site.css IS committed)
 /tailwindcss

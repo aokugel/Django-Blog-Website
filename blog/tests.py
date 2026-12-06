@@ -3,7 +3,7 @@ import time
 
 from django.contrib.auth.models import User
 from django.core import signing
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from .forms import SPAM_ERROR
 from .models import Comment, Post
@@ -13,6 +13,12 @@ def comment_data(seconds_ago=10, **fields):
     """Valid comment form data, as if the form was rendered `seconds_ago` (the spam time trap needs >= 3)."""
     return {'name': 'Bob', 'email': 'bob@example.com', 'body': 'Hello',
             'ts': signing.dumps(int(time.time()) - seconds_ago), **fields}
+
+
+class HealthTests(SimpleTestCase):
+    def test_healthz_answers_probes_sent_to_the_pod_ip(self):
+        self.assertEqual(self.client.get('/healthz', HTTP_HOST='10.42.0.7').status_code, 200)
+        self.assertEqual(self.client.get('/', HTTP_HOST='10.42.0.7').status_code, 400)
 
 
 class SiteTests(TestCase):

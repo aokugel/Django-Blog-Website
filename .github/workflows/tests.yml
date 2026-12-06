@@ -1,8 +1,13 @@
-name: Tests
+name: Tests and image
 
-# Runs the Django test suite against a real Postgres (same major version as production RDS),
-# and fails if a model change is missing its migration.
-on: [push, pull_request]
+# Runs the Django test suite against a real Postgres (same major version as production) and fails if
+# a model change is missing its migration. On master and k8s-migration, a passing run then publishes
+# the image to GHCR and commits its tag to k8s/blog, which Flux rolls out.
+on:
+  push:
+    paths-ignore: ['k8s/**', 'infra/**']
+  pull_request:
+    paths-ignore: ['k8s/**', 'infra/**']
 
 jobs:
   test:
@@ -25,3 +30,26 @@ jobs:
     - run: uv sync --frozen                  # exact versions from uv.lock; fails if it's out of date
     - run: uv run python manage.py makemigrations --check --dry-run
     - run: uv run python manage.py test
+
+  image:
+    needs: test
+    if: github.event_name == 'push' && contains(fromJSON('["master", "k8s-migration"]'), github.ref_name)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write    # commit the new tag
+      packages: write    # push to GHCR
+    env:
+      IMAGE: ghcr.io/aokugel/django-blog-website
+      TAG: ${{ github.sha }}
+    steps:
+    - uses: actions/checkout@v7
+    - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+    - run: docker build -t $IMAGE:$TAG . && docker push $IMAGE:$TAG
+    - name: Point k8s/blog at the new image
+      # Pushes made with GITHUB_TOKEN don't start workflows, so this commit can't loop.
+      run: |
+        (cd k8s/blog && kustomize edit set image $IMAGE:$TAG)
+        git config user.name github-actions
+        git config user.email github-actions@users.noreply.github.com
+        git commit -am "Deploy $TAG"
+        git push

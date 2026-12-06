@@ -43,6 +43,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'mysite.health.healthz',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -138,7 +139,7 @@ STATIC_URL = '/static/'
 #Location of static files
 STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static'), ]
 
-# Where collectstatic writes; in production, the directory nginx serves /static/ from
+# Where collectstatic writes; in production WhiteNoise serves /static/ from here
 STATIC_ROOT = os.environ.get('STATIC_ROOT', os.path.join(BASE_DIR, 'staticfiles'))
 
 REST_FRAMEWORK = {
@@ -152,18 +153,26 @@ REST_FRAMEWORK = {
 
 }
 
-# Production-only behaviour, on when HTTPS=1 (behind nginx's TLS). Off locally, in tests and in CI.
-# nginx already redirects http to https, so SECURE_SSL_REDIRECT isn't needed here.
+# Production-only behaviour, on when HTTPS=1 (behind a proxy that terminates TLS). Off locally, in tests
+# and in CI. The proxy already redirects http to https, so SECURE_SSL_REDIRECT isn't needed here.
 if os.environ.get('HTTPS', '').lower() in ('1', 'true', 'yes'):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = 3600
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
-    # collectstatic writes content-hashed copies (site.4f1e9a2c.css) and {% static %} links to them, so
-    # browsers never reuse a stale cached file after a deploy. Requires collectstatic before restart,
-    # which deploy.sh does.
+    # WhiteNoise serves the files collectstatic wrote, under content-hashed names (site.4f1e9a2c.css)
+    # that {% static %} links to, so browsers never reuse a stale cached file after a deploy.
+    MIDDLEWARE.insert(2, 'whitenoise.middleware.WhiteNoiseMiddleware')  # straight after SecurityMiddleware
     STORAGES = {
         'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
-        'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.ManifestStaticFilesStorage'},
+        'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+    }
+    # Django's default only emails errors to ADMINS when DEBUG is off; send them to the container log.
+    LOGGING = {
+        'version': 1,
+        'disable_existing_loggers': False,
+        'handlers': {'console': {'class': 'logging.StreamHandler'}},
+        'loggers': {'django': {'handlers': ['console'], 'level': 'INFO'}},
     }

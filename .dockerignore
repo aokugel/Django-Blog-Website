@@ -8,3 +8,5 @@ staticfiles/
 *.tfstate*
 *.dump
 /tailwindcss*
+k8s/
+infra/

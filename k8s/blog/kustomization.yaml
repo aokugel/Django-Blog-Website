@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: blog
+resources:
+- app.yaml
+- database.yaml
+- tls.yaml
+- secrets.sops.yaml
+# The one place the deployed version is set. CI rewrites newTag after each build.
+images:
+- name: ghcr.io/aokugel/django-blog-website
+  newTag: latest
