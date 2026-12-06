@@ -66,6 +66,10 @@ spec:
           httpGet:
             path: /healthz
             port: 8000
+        lifecycle:
+          preStop:
+            sleep:
+              seconds: 5    # keep serving while Traefik stops routing here, or a deploy drops a few requests
         resources:
           requests:
             cpu: 50m
