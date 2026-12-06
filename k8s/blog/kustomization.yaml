@@ -9,4 +9,4 @@ resources:
 # The one place the deployed version is set. CI rewrites newTag after each build.
 images:
 - name: ghcr.io/aokugel/django-blog-website
-  newTag: ddf5b7403b246fec5b408a22cfa97e038ae572ee
+  newTag: 78dbcdc515aaea475e504e489290bcb3c50de594
