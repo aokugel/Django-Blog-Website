@@ -1,5 +1,5 @@
-# The site's A records. The first apply adopts the existing records unchanged apart from a short
-# TTL. Cutover is `terraform apply -var live=true`; rollback is the same with live=false.
+# The site's A records, pointing at the cluster since the cutover on 2026-12-06.
+# Rollback while the old box still exists: `terraform apply -var live=false`.
 data "aws_route53_zone" "site" {
   name = var.domain
 }

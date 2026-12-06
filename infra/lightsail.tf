@@ -38,6 +38,11 @@ resource "aws_lightsail_instance_public_ports" "node" {
       protocol  = "tcp"
       from_port = port_info.value
       to_port   = port_info.value
+
+      # Spelled out to match what Lightsail reports back; left implicit, every plan replaces the rules.
+      cidrs             = ["0.0.0.0/0"]
+      ipv6_cidrs        = ["::/0"]
+      cidr_list_aliases = []
     }
   }
 }

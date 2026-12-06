@@ -44,6 +44,6 @@ variable "old_ip" {
 }
 
 variable "live" {
-  description = "Point the domain at the cluster. false keeps it on the old EC2 box."
-  default     = false
+  description = "Point the domain at the cluster. false sends it back to the old EC2 box (rollback)."
+  default     = true
 }

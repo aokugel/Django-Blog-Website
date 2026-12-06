@@ -7,34 +7,39 @@ Posts are written in Markdown in the Django admin. Readers can comment and reply
 ## Architecture
 
 ```mermaid
-flowchart LR
-    visitor(["Visitor"])
-    push(["git push"])
+%%{init: {"theme": "base", "themeVariables": {"lineColor": "#a1a1aa", "edgeLabelBackground": "#16161a", "primaryColor": "#18181c", "primaryTextColor": "#f4f4f5", "primaryBorderColor": "#2a2a30", "clusterBkg": "#0e0e11", "clusterBorder": "#2a2a30", "titleColor": "#a1a1aa"}}}%%
+flowchart TB
+    push(["git push"]):::person
+    visitor(["Visitor"]):::person
 
     subgraph github["GitHub"]
-        repo[("This repo")]
-        ci["Actions: test and build"]
-        ghcr[("Image registry")]
+        repo[("This repo")]:::store
+        ci["Actions<br/>test and build"]
     end
 
-    subgraph node["One Lightsail VM running k3s"]
-        traefik["Traefik + cert-manager"]
-        blog["Blog: gunicorn + Django"]
-        db[("Postgres")]
+    subgraph node["Lightsail VM running k3s"]
         flux["Flux"]
+        traefik["Traefik<br/>+ cert-manager"]
+        blog["Blog<br/>Django"]:::accent
+        db[("Postgres")]:::store
     end
 
-    s3[("S3 backups")]
+    s3[("S3 backups")]:::store
 
-    visitor -- HTTPS --> traefik --> blog --> db
-    db -- "continuous + daily" --> s3
-
-    push --> repo --> ci
-    ci -- image --> ghcr
+    push --> repo
+    repo --> ci
     ci -- "new image tag" --> repo
-    repo -- "pulled by" --> flux
+    repo -- manifests --> flux
+    ci -- image --> blog
     flux -- applies --> blog
-    ghcr -- "pulled by" --> blog
+    visitor -- HTTPS --> traefik
+    traefik --> blog
+    blog --> db
+    db -- backups --> s3
+
+    classDef person fill:#0e0e11,stroke:#a5b4fc,color:#f4f4f5
+    classDef store fill:#16161a,stroke:#a5b4fc,color:#f4f4f5
+    classDef accent fill:#a5b4fc,stroke:#a5b4fc,color:#0e0e11
 ```
 
 **Serving a page.** Traefik terminates TLS with a Let's Encrypt certificate that cert-manager renews. The blog pod runs gunicorn and serves its own static files with WhiteNoise. Postgres runs in the cluster under the CloudNativePG operator and backs up to S3.
