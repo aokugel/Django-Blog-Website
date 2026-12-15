@@ -1,5 +1,4 @@
-# The site's A records, pointing at the cluster since the cutover on 2026-12-06.
-# Rollback while the old box still exists: `terraform apply -var live=false`.
+# The site's A records, pointing at the node's static IP.
 data "aws_route53_zone" "site" {
   name = var.domain
 }
@@ -11,6 +10,6 @@ resource "aws_route53_record" "site" {
   name            = each.key
   type            = "A"
   ttl             = 60
-  records         = [var.live ? aws_lightsail_static_ip.node.ip_address : var.old_ip]
+  records         = [aws_lightsail_static_ip.node.ip_address]
   allow_overwrite = true
 }

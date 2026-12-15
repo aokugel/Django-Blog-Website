@@ -1,7 +1,7 @@
-# Local development only. Production uses RDS, not this Postgres service.
+# Local development only. Production runs in Kubernetes (see k8s/).
 services:
   db:
-    image: postgres:16  # match the RDS major version so prod dumps restore cleanly
+    image: postgres:16  # match production (k8s/blog/database.yaml) so dumps restore cleanly
     volumes:
       - ./data/db:/var/lib/postgresql/data
     ports:

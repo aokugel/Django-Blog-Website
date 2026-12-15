@@ -7,7 +7,7 @@ metadata:
     kustomize.toolkit.fluxcd.io/prune: disabled    # renaming or removing this manifest must never delete the data
 spec:
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:16-minimal-trixie    # same major version as the RDS it replaces
+  imageName: ghcr.io/cloudnative-pg/postgresql:16-minimal-trixie    # the same major version as CI and docker-compose
   enablePDB: false    # with one instance, a disruption budget would block node drains forever
   storage:
     size: 10Gi

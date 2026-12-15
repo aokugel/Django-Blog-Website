@@ -11,45 +11,23 @@ What runs inside the cluster is defined in [../k8s](../k8s) and applied by Flux.
 | `lightsail.tf` | The VM, its static IP and firewall (22, 80, 443) |
 | `cloud-init.sh` | First-boot script that installs k3s |
 | `backups.tf` | Backup bucket and the IAM user allowed to write to it |
-| `dns.tf` | The site's two A records, switched by the `live` variable |
+| `dns.tf` | The site's two A records, pointing at the VM |
 
-Nothing secret belongs here: the repo is public. State lives in S3, the one access key is created by
-hand, and `*.tfvars` is gitignored.
+Nothing secret belongs here: the repo is public. State lives in S3, and the one access key is created by hand.
 
-## Assumptions
+## Settings worth knowing
 
-Checked against the account on 2026-12-05; re-check if much time has passed.
-
-- **Region.** `us-east-2`, where the old EC2 box and RDS live. It is set twice in `main.tf`: the
-  backend and the `region` variable.
-- **Bundle.** `medium_3_0` is $24/month there (`aws lightsail get-bundles`).
-- **Bucket names.** `overprovisioned-tfstate` and `overprovisioned-backups` were free. If you
-  rename the backup bucket, change `destinationPath` in `k8s/blog/database.yaml` too.
-- **DNS records.** The apex and `www` are plain A records, which `dns.tf` requires.
+- **Region.** `us-east-2`, set twice in `main.tf`: the backend and the `region` variable.
+- **Bundle.** `medium_3_0`, $24/month (`aws lightsail get-bundles`).
+- **Buckets.** `overprovisioned-tfstate` holds Terraform state. `overprovisioned-backups` holds the
+  database backups; if you rename it, change `destinationPath` in `k8s/blog/database.yaml` too.
 - **SSH key.** `~/.ssh/id_ed25519.pub`, or set `ssh_public_key`.
+- **AWS profile.** `export AWS_PROFILE=blog` before any `terraform` or `aws` command.
 
-## First-time setup
+## Reach the cluster
 
-Tools: `terraform`, `aws`, `kubectl`, `flux`, `sops`, `age`.
-
-**1. State bucket** (once):
-
-```sh
-aws s3api create-bucket --bucket overprovisioned-tfstate --region us-east-2 \
-  --create-bucket-configuration LocationConstraint=us-east-2
-aws s3api put-bucket-versioning --bucket overprovisioned-tfstate --versioning-configuration Status=Enabled
-```
-
-**2. Apply.** Put the old EC2 box's IP in `terraform.tfvars` (gitignored) as `old_ip = "x.x.x.x"`.
-
-```sh
-terraform init
-terraform apply
-```
-
-This does not move the site. The A records keep pointing at `old_ip`; only their TTL drops to 60 seconds.
-
-**3. Reach the cluster.** The API port is closed to the internet, so use an SSH tunnel.
+The API port is closed to the internet, so use an SSH tunnel. It drops when the laptop sleeps;
+re-run the `ssh` line when `kubectl` stops answering.
 
 ```sh
 IP=$(terraform output -raw ip)
@@ -59,69 +37,15 @@ export KUBECONFIG=~/.kube/overprovisioned
 kubectl get nodes
 ```
 
-**4. Secrets.** Generate the age key outside any repo and keep a copy in a password manager.
-Without it, the secrets in git can't be read.
+## Secrets
 
-```sh
-age-keygen -o ~/overprovisioned.agekey          # prints the public key
-kubectl create namespace flux-system
-kubectl create secret generic sops-age -n flux-system --from-file=age.agekey=$HOME/overprovisioned.agekey
-aws iam create-access-key --user-name overprovisioned-backups
-```
+`k8s/blog/secrets.sops.yaml` is encrypted with the age key named in `.sops.yaml`. The private key
+lives in a password manager and in the cluster's `sops-age` secret, nowhere else.
 
-From the repo root, put the public key in `.sops.yaml`, then create the one encrypted secret file.
-Use the `SECRET_KEY` from the old box's `.env` so existing sessions stay valid.
-
-```sh
-kubectl create secret generic blog --dry-run=client -o yaml \
-  --from-literal=SECRET_KEY=... --from-literal=ACCESS_KEY_ID=... --from-literal=ACCESS_SECRET_KEY=... \
-  > k8s/blog/secrets.sops.yaml
-sops --encrypt --in-place k8s/blog/secrets.sops.yaml
-git add .sops.yaml k8s/blog/secrets.sops.yaml && git commit -m "Add encrypted secrets" && git push
-```
-
-**5. Flux.** `GITHUB_TOKEN` needs write access to this repo.
-
-```sh
-flux bootstrap github --personal --owner=aokugel --repository=Django-Blog-Website \
-  --branch=k8s-migration --path=k8s/flux
-flux get all -A
-```
-
-**6. Image access.** After the first CI build, make the `django-blog-website` package public in
-GitHub (Packages, Package settings). New packages are private, and the cluster's pulls fail with a 401.
-
-The certificate stays "not ready" until cutover, because Let's Encrypt validates over DNS that
-still points at the old box.
-
-## Cutover
-
-1. Check the new stack while DNS still points at the old one:
-   `curl -k --resolve anthonykugel.com:443:$IP https://anthonykugel.com/`
-2. Compare the old box's nginx site config against `k8s/blog/app.yaml` for redirects, headers or
-   limits that need carrying over.
-3. Freeze writes: `sudo systemctl stop gunicorn` on the old box.
-4. Copy the data. The old box's `pg_dump` is too old for Postgres 16, so dump through it from your laptop:
-
-   ```sh
-   ssh -fNL 5433:<rds-host>:5432 ubuntu@<old box>
-   docker run --rm -e PGPASSWORD=... postgres:16 \
-     pg_dump -Fc --no-owner --no-acl -h host.docker.internal -p 5433 -U <user> <db> > blog.dump
-   kubectl -n blog exec -i blog-db-1 -c postgres -- \
-     pg_restore --clean --if-exists --no-owner --role=app -U postgres -d app < blog.dump
-   ```
-
-5. Move DNS: `terraform apply -var live=true`.
-6. Issue the certificate now instead of waiting out cert-manager's retry backoff:
-   `kubectl -n blog delete certificate blog-tls` (it is recreated at once). Expect 1 to 3 minutes of
-   certificate errors.
-7. Keep `blog.dump` somewhere safe until the old box and RDS are gone.
-
-**Rollback** in the first week: `terraform apply -var live=false`, then start gunicorn on the old
-box. Comments posted on the new site in between are lost unless you dump them back.
-
-Once it has held for a week: set `live`'s default to `true`, delete the `old_ip` variable, merge
-`k8s-migration` into `master` and re-run the bootstrap command with `--branch=master`.
+- **Change a value:** `sops k8s/blog/secrets.sops.yaml` decrypts into your editor and re-encrypts on
+  save. Commit and push; Flux applies it.
+- **Rotate the backup access key:** `aws iam create-access-key --user-name overprovisioned-backups`,
+  put both halves in the file as above, then delete the old key.
 
 ## Rebuild the node from nothing
 
@@ -152,7 +76,20 @@ The node holds no state that isn't in git or S3.
 
    Skip this and the site comes back with an empty database.
 2. `terraform apply -replace=aws_lightsail_instance.node`
-3. Repeat steps 3 to 5 of the first-time setup, reusing the saved age key.
+3. Open the tunnel as above, then give the new cluster the age key and start Flux.
+   `GITHUB_TOKEN` must belong to the repo owner, because bootstrap adds a deploy key.
+
+   ```sh
+   kubectl create namespace flux-system
+   kubectl create secret generic sops-age -n flux-system --from-file=age.agekey=$HOME/overprovisioned.agekey
+   flux bootstrap github --personal --owner=aokugel --repository=Django-Blog-Website \
+     --branch=master --path=k8s/flux
+   flux get all -A
+   ```
+
+Starting somewhere new entirely adds two one-time steps before this: create the state bucket
+(`aws s3api create-bucket` with versioning on), and after the first CI build make the
+`django-blog-website` package public in GitHub so the cluster can pull the image.
 
 ## Routine
 

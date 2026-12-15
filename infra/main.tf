@@ -38,12 +38,3 @@ variable "backup_bucket" {
   description = "Must match destinationPath in ../k8s/blog/database.yaml"
   default     = "overprovisioned-backups"
 }
-
-variable "old_ip" {
-  description = "Elastic IP of the EC2 box being replaced. Delete once it is decommissioned."
-}
-
-variable "live" {
-  description = "Point the domain at the cluster. false sends it back to the old EC2 box (rollback)."
-  default     = true
-}

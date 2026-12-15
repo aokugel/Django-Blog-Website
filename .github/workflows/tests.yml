@@ -1,7 +1,7 @@
 name: Tests and image
 
 # Runs the Django test suite against a real Postgres (same major version as production) and fails if
-# a model change is missing its migration. On master and k8s-migration, a passing run then publishes
+# a model change is missing its migration. On master, a passing run then publishes
 # the image to GHCR and commits its tag to k8s/blog, which Flux rolls out.
 on:
   push:
@@ -33,7 +33,7 @@ jobs:
 
   image:
     needs: test
-    if: github.event_name == 'push' && contains(fromJSON('["master", "k8s-migration"]'), github.ref_name)
+    if: github.event_name == 'push' && github.ref_name == 'master'
     runs-on: ubuntu-latest
     permissions:
       contents: write    # commit the new tag
