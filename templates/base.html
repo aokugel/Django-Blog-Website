@@ -1,9 +1,13 @@
-{% load static blog_extras %}<!doctype html>
+{% load static %}<!doctype html>
 <html lang="en" class="scroll-pt-24">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Overprovisioned{% endblock %}</title>
+  {# Link previews (Slack, LinkedIn, iMessage) and search snippets. Crawlers take the title from <title>. #}
+  <meta name="description" property="og:description" content="{% block description %}Notes on Kubernetes, LLM inference and overbuilt infrastructure, by Anthony Kugel.{% endblock %}">
+  <meta property="og:image" content="https://github.com/aokugel.png?size=460">
+  <meta property="og:site_name" content="Overprovisioned">
   <link rel="icon" href="{% static 'img/favicon.ico' %}" sizes="32x32">
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
   <link rel="preload" href="{% static 'fonts/outfit-variable.woff2' %}" as="font" type="font/woff2" crossorigin>
@@ -25,8 +29,7 @@
       </a>
 
       <ul id="nav-menu" class="absolute top-full right-0 left-0 mt-2 hidden flex-col rounded-3xl border border-border bg-card p-3 shadow-lg lg:static lg:mt-0 lg:flex lg:flex-row lg:gap-8 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
-        {% about_post as about %}
-        <li><a href="{% if about %}{% url 'post_detail' about.slug %}{% else %}#{% endif %}" class="block rounded-xl px-3 py-2 text-sm text-muted hover:text-ink lg:p-0">About</a></li>
+        <li><a href="{% url 'about' %}" class="block rounded-xl px-3 py-2 text-sm text-muted hover:text-ink lg:p-0">About</a></li>
         <li><a href="{% url 'api-root' %}" class="block rounded-xl px-3 py-2 text-sm text-muted hover:text-ink lg:p-0">API</a></li>
         <li><a href="{% url 'contact' %}" class="block rounded-xl px-3 py-2 text-sm text-muted hover:text-ink lg:p-0">Contact</a></li>
       </ul>
@@ -50,7 +53,7 @@
     <main id="content" class="min-w-0">
       {% block content %}{% endblock %}
     </main>
-    {% include 'sidebar.html' %}
+    {% block sidebar %}{% include 'sidebar.html' %}{% endblock %}
   </div>
 
   <footer class="border-t border-border py-8">

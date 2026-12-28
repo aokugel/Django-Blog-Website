@@ -30,7 +30,7 @@ class SiteTests(TestCase):
         Comment.objects.create(post=cls.published, name='Ann', email='ann@example.com', body='Nice', active=True)
 
     def test_pages_render(self):
-        for url in ['/', '/contact/', '/published/']:
+        for url in ['/', '/about/', '/contact/', '/published/']:
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200)
@@ -42,11 +42,12 @@ class SiteTests(TestCase):
     def test_covid_page_is_gone(self):
         self.assertEqual(self.client.get('/covid/').status_code, 404)
 
-    def test_about_link_points_at_oldest_published_post(self):
+    def test_about_page_links_to_oldest_published_post(self):
         newer = Post.objects.create(title='Newer', slug='newer', author=self.published.author, content='x', status=1)
-        html = self.client.get('/').content.decode()
-        self.assertRegex(html, r'href="/published/"[^>]*>About</a>')
-        self.assertNotRegex(html, rf'href="/{newer.slug}/"[^>]*>About</a>')
+        self.assertRegex(self.client.get('/').content.decode(), r'href="/about/"[^>]*>About</a>')
+        html = self.client.get('/about/').content.decode()
+        self.assertRegex(html, r'href="/published/"[^>]*>Read the oldest post</a>')
+        self.assertNotIn(f'href="/{newer.slug}/"', html)
 
     def test_api_hides_drafts(self):
         slugs = [p['slug'] for p in self.client.get('/api/posts/').json()]
@@ -195,3 +196,9 @@ class MarkdownTests(TestCase):
         self.assertIn('First paragraph with bold.', html)
         self.assertNotIn('**bold**', html)
         self.assertNotIn('## Heading', html)
+
+    def test_link_preview_describes_the_post_in_plain_text(self):
+        self.assertContains(self.client.get('/md/'), 'property="og:description" content="First paragraph with bold. Heading x = 1"')
+        Post.objects.create(title='Quotes', slug='quotes', author=User.objects.get(username='author'), status=1, content='Say "hi" & bye')
+        self.assertContains(self.client.get('/quotes/'), 'content="Say &quot;hi&quot; &amp; bye"')
+

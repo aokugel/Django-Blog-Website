@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load blog_extras %}
 {% block title %}{{ post.title }} · Overprovisioned{% endblock %}
+{% block description %}{{ post.content|excerpt:30 }}{% endblock %}
 {% block content %}
 <article>
   <p class="inline-block rounded-full border border-border px-3 py-1 text-xs text-muted">

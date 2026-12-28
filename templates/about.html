@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% load blog_extras %}
+{% block title %}About · Overprovisioned{% endblock %}
+{% block description %}AI Solution Architect at Baseten, working on LLM inference. I help people train and run models in production and occasionally write about it.{% endblock %}
+
+{% block hero %}
+<section class="mx-auto w-full max-w-6xl px-4 pt-10 motion-safe:animate-rise sm:pt-14">
+  <div class="relative isolate overflow-hidden rounded-3xl border border-border bg-subtle px-6 pt-16 pb-14 text-center sm:pt-24 sm:pb-20">
+    {# The GitHub profile picture, twice: blurred as the backdrop and sharp in front. Both fade in once loaded; if they fail, the initials stay. #}
+    <img src="https://github.com/aokugel.png?size=460" alt="" onload="this.style.opacity=1" onerror="this.remove()"
+         class="absolute inset-0 -z-20 size-full scale-125 object-cover opacity-0 blur-2xl duration-1000 motion-safe:transition-opacity">
+    <div class="absolute inset-0 -z-10 bg-linear-to-b from-bg/20 via-bg/60 to-bg" aria-hidden="true"></div>
+    <a href="https://github.com/aokugel" aria-label="Anthony Kugel on GitHub" class="relative mx-auto grid size-44 place-items-center rounded-full bg-accent font-display text-5xl font-medium text-accent-ink shadow-xl ring-4 ring-bg/60 transition hover:ring-accent/60 sm:size-56">
+      AK
+      <img src="https://github.com/aokugel.png?size=460" alt="" onload="this.style.opacity=1" onerror="this.remove()"
+           class="absolute inset-0 size-full rounded-full object-cover opacity-0 duration-700 motion-safe:transition-opacity">
+    </a>
+    <h1 class="mt-8 font-display text-5xl font-medium tracking-tight sm:text-6xl">Anthony Kugel</h1>
+    <p class="mx-auto mt-4 max-w-xl text-muted">
+      AI Solution Architect at Baseten, working on LLM inference. I help people train and run models in production and occasionally write about it.
+      Former DJ @ 88.5 KURE Ames Alternative. 2026 co-ed kickball champion.
+    </p>
+    <div class="mt-7 flex flex-wrap justify-center gap-3">
+      <a href="https://github.com/aokugel" class="rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-ink hover:opacity-90">GitHub</a>
+      <a href="https://www.linkedin.com/in/anthony-kugel-672aabb3/" class="rounded-full border border-border bg-card/60 px-5 py-2 text-sm font-medium hover:border-accent/50">LinkedIn</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block content %}
+<p class="inline-block rounded-full border border-border px-3 py-1 text-xs text-muted">// About //</p>
+<h2 class="mt-4 font-display text-3xl font-medium tracking-tight sm:text-4xl">Why &ldquo;Overprovisioned&rdquo;</h2>
+<p class="mt-4 max-w-[68ch] leading-relaxed text-muted">
+  This is a small blog. It runs on Kubernetes, deploys itself from git, and keeps its database under an operator with backups to S3.
+  That is far more infrastructure than a blog needs, and that's the point: it's where I try things before I recommend them to anyone else.
+</p>
+
+<h2 class="mt-14 font-display text-2xl font-medium tracking-tight">How I got here</h2>
+{# Each step gets its dot from the list: *:before draws it on the line at the left. #}
+<ol class="mt-6 space-y-8 border-l border-border pl-6 *:relative *:before:absolute *:before:top-1.5 *:before:-left-[29px] *:before:size-2.5 *:before:rounded-full *:before:bg-accent [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-4">
+  <li>
+    <p class="text-xs text-muted">May 2020</p>
+    <h3 class="mt-1 font-display text-lg font-medium">A COVID side project</h3>
+    <p class="mt-1 max-w-[68ch] leading-relaxed text-muted">
+      Started in lockdown to learn Django end to end. It settled on nginx and a single EC2 instance, with Postgres on RDS, all deployed by hand.
+      {% first_post as first %}{% if first %}<a href="{% url 'post_detail' first.slug %}">Read the oldest post</a>.{% endif %}
+    </p>
+  </li>
+  <li>
+    <p class="text-xs text-muted">August 2020</p>
+    <h3 class="mt-1 font-display text-lg font-medium">First automation</h3>
+    <p class="mt-1 max-w-[68ch] leading-relaxed text-muted">
+      <a href="https://github.com/aokugel/ansible_playbooks">Ansible playbooks</a> to bootstrap the web servers and push new code.
+    </p>
+  </li>
+  <li>
+    <p class="text-xs text-muted">November 2022</p>
+    <h3 class="mt-1 font-display text-lg font-medium">Kubernetes, Terraform and CI in one month</h3>
+    <p class="mt-1 max-w-[68ch] leading-relaxed text-muted">
+      <a href="https://github.com/aokugel/django-unchained-kubernetes">Hand-written manifests</a> to run this blog on Kubernetes,
+      <a href="https://github.com/aokugel/aks-terraform">Terraform for an AKS cluster</a>, and a first GitHub Actions workflow to build the image.
+    </p>
+  </li>
+  <li>
+    <p class="text-xs text-muted">2023 to 2024</p>
+    <h3 class="mt-1 font-display text-lg font-medium">OpenShift as code</h3>
+    <p class="mt-1 max-w-[68ch] leading-relaxed text-muted">
+      Terraform for <a href="https://github.com/aokugel/aro-terraform">OpenShift on Azure</a>, then for
+      <a href="https://github.com/aokugel/rosa">OpenShift on AWS</a> with Argo CD bootstrapped through Helm.
+    </p>
+  </li>
+  <li>
+    <p class="text-xs text-muted">June 2026</p>
+    <h3 class="mt-1 font-display text-lg font-medium">Toward inference</h3>
+    <p class="mt-1 max-w-[68ch] leading-relaxed text-muted">
+      A <a href="https://github.com/aokugel/ACE-finetuning">fine-tuning pipeline</a> for function calling, served with vLLM and scored on BFCL,
+      and <a href="https://github.com/aokugel/vllm-middleware-maas">middleware</a> that tracks who is calling the models on a cluster.
+    </p>
+  </li>
+  <li>
+    <p class="text-xs text-muted">October 2026</p>
+    <h3 class="mt-1 font-display text-lg font-medium">The overhaul</h3>
+    <p class="mt-1 max-w-[68ch] leading-relaxed text-muted">
+      A new design, Markdown posts, comment replies, and tests that run on every push.
+    </p>
+  </li>
+  <li>
+    <p class="text-xs text-muted">December 2026</p>
+    <h3 class="mt-1 font-display text-lg font-medium">The blog moves to Kubernetes</h3>
+    <p class="mt-1 max-w-[68ch] leading-relaxed text-muted">
+      Four years after the first attempt: one small node, with the database inside the cluster. Every deploy is a git commit.
+    </p>
+  </li>
+</ol>
+{% endblock %}
+
+{% block sidebar %}
+<aside aria-labelledby="site-heading" class="rounded-3xl border border-border bg-card p-6 shadow-xs lg:sticky lg:top-24">
+  <h2 id="site-heading" class="font-display font-medium">This site</h2>
+  <dl class="mt-4 space-y-3 text-sm">
+    <div><dt class="text-muted">Runs on</dt><dd class="font-medium">One k3s node on AWS Lightsail</dd></div>
+    <div><dt class="text-muted">Deploys with</dt><dd class="font-medium">Flux, from git</dd></div>
+    <div><dt class="text-muted">Database</dt><dd class="font-medium">Postgres on CloudNativePG</dd></div>
+    <div><dt class="text-muted">Certificates</dt><dd class="font-medium">cert-manager and Let's Encrypt</dd></div>
+    <div><dt class="text-muted">Costs</dt><dd class="font-medium">About $25 a month</dd></div>
+  </dl>
+  <a href="https://github.com/aokugel/Django-Blog-Website" class="mt-5 inline-block rounded-full border border-border px-4 py-2 text-sm font-medium hover:border-accent/50">Source on GitHub</a>
+</aside>
+{% endblock %}
